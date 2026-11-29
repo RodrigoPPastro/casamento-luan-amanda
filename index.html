@@ -756,7 +756,7 @@ async function copiarBtn(txt, btn, rotulo) { try { await navigator.clipboard.wri
 async function copiar(txt, btn) { try { await navigator.clipboard.writeText(txt); btn.textContent = 'Copiado!'; } catch { btn.previousElementSibling?.select?.(); btn.textContent = 'Selecione e copie'; } setTimeout(() => btn.textContent = 'Copiar', 2200); }
 
 const imgUrl = f => !f ? '' : String(f).startsWith('data:') ? f : 'https://lh3.googleusercontent.com/d/' + encodeURIComponent(f) + '=w800';
-let LISTA = CONFIG.PRESENTES, GRAV = null, SITE = { galeriaModo: 'auto', historiaSlide: true };
+let LISTA = CONFIG.PRESENTES, GRAV = null, SITE = { galeriaModo: 'auto', historiaSlide: false };
 function renderGifts() {
   $('#gifts').innerHTML = LISTA.map((p, i) => `<article class="gift">${p.foto ? `<div class="gimg"><img loading="lazy" src="${esc(imgUrl(p.foto))}" alt="${esc(p.nome)}"></div>` : ico(p.ico || 'gift')}<h3>${esc(p.nome)}</h3><p>${esc(p.desc)}</p>
   <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><span class="val">${p.valor ? brl(p.valor) : 'Você escolhe'}</span><button class="btn sm" data-g="${i}">Presentear</button></div></article>`).join('');
