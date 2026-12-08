@@ -143,6 +143,9 @@ label{font-size:14px;color:var(--soft);display:block;margin:0 0 6px}
 .seg button.on.y{background:var(--navy);color:#fff}.seg button.on.n{background:#efe3e1;color:var(--no)}
 .clsrow select{flex:0 0 auto}.clsrow select[id$=L]{width:185px}.clsrow select[id$=K]{width:190px}@media(max-width:600px){.clsrow select{flex:1 1 100%;width:auto!important}}
 .tag.pd{background:#f6ecd2;color:#7a5a12}
+.totcard{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;border:0;margin:0 0 16px}
+.totcard .tv{font:600 44px/1 "Cormorant Garamond",serif}.totcard small{color:#cfdaf0;font-size:14px}.totcard .tl{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#cfdaf0}
+.totcard .tp{background:rgba(255,255,255,.12);border-radius:12px;padding:8px 14px;font-size:14px;line-height:1.5}
 tr.mem.hid{display:none!important}
 .famBtn{display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:1px solid var(--ser);background:#fff;color:var(--navy);border-radius:999px;padding:5px 12px;font:600 13px Lora;cursor:pointer}
 .famBtn i{font-style:normal;transition:transform .2s;display:inline-block}.famBtn.on i{transform:rotate(90deg)}.tag.lp{background:#eef2f8;color:var(--navy2)}.cls{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
@@ -993,7 +996,10 @@ function painel() {
   if (aba === 'resumo') {
     const tot = C.length || 1, pc = s => (n(s) / tot * 100).toFixed(1) + '%';
     const soma = P.presentes.reduce((a, p) => a + Number(p.valor || 0), 0);
+    const GV = P.gravata || [], gConf = GV.filter(g => g.confirmado).reduce((a, g) => a + Number(g.valor || 0), 0), gPend = GV.filter(g => !g.confirmado).reduce((a, g) => a + Number(g.valor || 0), 0), temG = P.gravataConfig?.ativa || GV.length;
     B.innerHTML = `<h3 style="font-size:30px">Resumo</h3>
+      <div class="card totcard"><div><div class="tl">Total arrecadado</div><div class="tv">${brl(soma + gConf)}</div><small>Presentes informados + gravata confirmada · confira no extrato do banco</small></div>
+        <div class="tp">Presentes: <b>${brl(soma)}</b> (${P.presentes.length})${temG ? `<br>Gravata: <b>${brl(gConf)}</b> (${GV.filter(g => g.confirmado).length})` : ''}${gPend ? `<br><span style="color:#f6dfa0">+ ${brl(gPend)} da gravata aguardando confirmação</span>` : ''}</div></div>
       <div class="stats"><div class="stat"><b>${C.length}</b><span>Convidados na lista</span></div><div class="stat"><b style="color:var(--ok)">${n('Confirmado')}</b><span>Confirmados (${conf.filter(g => g.tipo === 'Adulto').length} adultos · ${conf.filter(g => g.tipo === "Criança").length} criança(s))</span></div>
       <div class="stat"><b style="color:var(--no)">${n('Não vai')}</b><span>Não vão</span></div><div class="stat"><b>${n('Pendente')}</b><span>Pendentes</span></div>
       <div class="stat"><b>${brl(soma)}</b><span>Presentes informados (${P.presentes.length})</span></div><div class="stat"><b>${pend}</b><span>Recados/fotos aguardando aprovação</span></div>${P.gravataConfig?.ativa ? `<div class="stat"><b>${brl((P.gravata || []).filter(g => g.confirmado).reduce((a, g) => a + g.valor, 0))}</b><span>Gravata (${pendG} Pix a confirmar)</span></div>` : ''}</div>
@@ -1034,7 +1040,7 @@ function painel() {
   }
   if (aba === 'pres') {
     const soma = P.presentes.reduce((a, p) => a + Number(p.valor || 0), 0);
-    B.innerHTML = `<h3 style="font-size:30px">Presentes informados · ${brl(soma)}</h3><p class="muted small">Registrados quando o convidado clica em "Já fiz o Pix". Confira no extrato do banco: o Pix direto não é confirmado automaticamente.</p>
+    B.innerHTML = `<h3 style="font-size:30px">Presentes informados · ${brl(soma)}</h3><p class="muted" style="margin:-6px 0 6px">${P.presentes.length} presente(s) de ${new Set(P.presentes.map(p => N(p.nome || p.codigo || p.id))).size} pessoa(s)</p><p class="muted small">Registrados quando o convidado clica em "Já fiz o Pix". Confira no extrato do banco: o Pix direto não é confirmado automaticamente.</p>
       ${P.presentes.length ? `<table class="stack"><thead><tr><th>Data</th><th>Quem</th><th>Presente</th><th>Valor</th><th>Recado</th><th></th></tr></thead><tbody>${P.presentes.slice().reverse().map(p => `<tr><td>${dt(p.data)}</td><td>${esc(p.nome || '(anônimo)')}</td><td>${esc(p.presente)}</td><td class="num">${brl(p.valor)}</td><td>${esc(p.mensagem)}</td><td><button class="btn sm out" data-mod="pres:excluir:${esc(p.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum presente informado ainda.</div>'}`;
   }
   if (aba === 'lista') {
@@ -1079,7 +1085,7 @@ function painel() {
         <button class="btn" style="margin-top:14px">Salvar</button><div id="gvMsg"></div></form>
       <div class="card tie" style="margin:0;display:grid;grid-template-columns:90px minmax(0,1fr)"><div class="fig2">${tieSvg(c.pedacos, cort, 'adm')}</div><div>
         <div class="cnt">${brl(total)}</div><p class="muted" style="margin:4px 0 0">confirmados · ${cort} de ${c.pedacos} pedaços cortados</p>
-        <p class="muted small">${G.filter(g => !g.confirmado).length} Pix aguardando confirmação</p></div></div></div>
+        <p class="muted small">${G.filter(g => g.confirmado).length} contribuição(ões) confirmada(s) · ${G.filter(g => !g.confirmado).length} Pix aguardando confirmação${G.some(g => !g.confirmado) ? ' (' + brl(G.filter(g => !g.confirmado).reduce((a, g) => a + Number(g.valor || 0), 0)) + ')' : ''}</p></div></div></div>
       <h3 style="font-size:30px;margin-top:24px">Contribuições</h3><p class="muted small" style="margin:0 0 12px">Confira no extrato do banco e clique em <b>Confirmar Pix</b>: só então o pedaço sai da gravata.</p>
       ${G.length ? `<table class="stack"><thead><tr><th>Data</th><th>Quem</th><th>Valor</th><th>Recado</th><th>Status</th><th></th></tr></thead><tbody>${G.slice().sort((a, b) => a.confirmado - b.confirmado).map(g => `<tr><td>${dt(g.data)}</td><td>${esc(g.nome || '(anônimo)')}</td><td class="num">${brl(g.valor)}</td><td>${esc(g.mensagem || '')}</td>
         <td>${g.confirmado ? '<span class="tag c">confirmado</span>' : '<span class="tag">aguardando</span>'}</td><td><div class="acts">${g.confirmado ? '' : `<button class="btn sm" data-mod="grav:aprovar:${esc(g.id)}">Confirmar Pix</button>`}<button class="btn sm out" data-mod="grav:excluir:${esc(g.id)}">Excluir</button></div></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhuma contribuição ainda.</div>'}`;
