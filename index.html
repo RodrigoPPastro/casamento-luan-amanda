@@ -719,7 +719,7 @@ function rsvpForm(sucesso = false) {
       ${pessoas.some(p => p.status === 'Confirmado') ? `<a class="btn out" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Casamento Luan & Amanda')}&dates=20270109T170000Z/20270110T010000Z&location=${encodeURIComponent(CONFIG.LOCAIS.ig.end)}&details=${encodeURIComponent('Cerimônia 14h na Paróquia N. Sra. Aparecida. Recepção 15h no Espaço Dois Irmãos.')}">${ico('cal')} Salvar na agenda</a>` : ''}
       <button class="btn out sm" id="rsvpOutro" type="button" style="margin-left:auto">Confirmar outro convite</button></div><div id="rsvpErr"></div>`;
   $$('#rsvp .seg button').forEach(b => b.onclick = () => { const s = b.parentElement; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
-  $('#rsvpOutro').onclick = () => { eu = null; store.set('eu', null); quem(); rsvpBusca(); };
+  $('#rsvpOutro').onclick = () => { eu = null; store.set('eu', null); quem(); try { history.replaceState(null, '', location.pathname + location.hash); } catch {} rsvpBusca(); };
   const ok = $('#rsvpOk'); if (!ok) return;
   ok.onclick = async () => {
     const respostas = $$('#rsvp .seg').map(s => ({ codigo: s.dataset.p, status: s.querySelector('.on')?.dataset.v }));
@@ -735,7 +735,8 @@ function rsvpForm(sucesso = false) {
   };
 }
 async function rsvpInit() {
-  const salvo = store.get('eu', null), c = codigoUrl || salvo?.codigo;
+  /* só abre um convite direto pelo link pessoal (?c=); senão mostra a busca, para o aparelho poder ser usado por várias pessoas */
+  store.set('eu', null); const c = codigoUrl;
   if (!c) return rsvpBusca();
   $('#rsvp').innerHTML = '<p class="muted">Carregando seu convite...</p>';
   try { setEu(await api('buscarConvidado', { codigo: c })); rsvpForm(); } catch (e) { eu = null; store.set('eu', null); quem(); rsvpBusca(codigoUrl ? e.message : ''); }
