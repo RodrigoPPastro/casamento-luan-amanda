@@ -356,7 +356,7 @@ td.num{text-align:right;white-space:nowrap}
 
 <div class="quick">
   <a href="#presentes"><svg class="ico"><use href="#i-gift"/></svg><div><b>Lista de presentes</b><span>Presenteie via Pix</span></div></a>
-  <a href="#confirmar"><svg class="ico"><use href="#i-check"/></svg><div><b>Confirme presença</b><span>Até 20 de dezembro</span></div></a>
+  <a href="#confirmar"><svg class="ico"><use href="#i-check"/></svg><div><b>Confirme presença</b><span>Até 31 de dezembro</span></div></a>
   <a href="#galeria"><svg class="ico"><use href="#i-cam"/></svg><div><b>Galeria de fotos</b><span>Envie suas fotos também</span></div></a>
   <a href="#mural"><svg class="ico"><use href="#i-chat"/></svg><div><b>Mural de recados</b><span>Deixe um carinho</span></div></a>
 </div>
@@ -418,7 +418,7 @@ td.num{text-align:right;white-space:nowrap}
   <div class="fl" data-seed="44" style="left:-60px;top:30px;transform:rotate(10deg)"></div>
   <div class="wrap">
     <h2>Confirme sua presença</h2>
-    <p class="lead">Pedimos que confirme até <b>20 de dezembro de 2026</b>. Quem recebe o convite confirma de uma vez todas as pessoas incluídas nele.</p>
+    <p class="lead">Pedimos que confirme até <b>31 de dezembro de 2026</b>. Quem recebe o convite confirma de uma vez todas as pessoas incluídas nele.</p>
     <div class="orn"><svg class="ico"><use href="#i-heart"/></svg></div>
     <div class="card rsvp" id="rsvp"></div>
   </div>
@@ -511,7 +511,7 @@ const CONFIG = {
   FOTO_HISTORIA: 'img/historia.jpg',
   CONVITE_IMAGEM: 'img/convite-luan-amanda.jpg',  // cartão vertical para enviar como imagem ou postar no status
   CASAMENTO: '2027-01-09T14:00:00-03:00',
-  PRAZO_RSVP: '2026-12-20T23:59:59-03:00',
+  PRAZO_RSVP: '2026-12-31T23:59:59-03:00',
   PIX: { chave: 'calixtoamandasantos@gmail.com', nome: 'Amanda Beatriz Calixto dos Santos', banco: 'PicPay', cidade: 'RIO DE JANEIRO' },
   LOCAIS: {
     ig: { nome: 'Paróquia Nossa Senhora Aparecida', end: 'Estr. do Mato Alto, 5027 - Guaratiba, Rio de Janeiro - RJ' },
@@ -540,7 +540,7 @@ const CONFIG = {
     ['Que horas devo chegar à igreja?', 'Às 13h30, com 30 minutos de antecedência. A cerimônia começa às 14h.'],
     ['Posso levar acompanhante?', 'Somente as pessoas que aparecem no seu convite ao confirmar a presença. Pedimos a compreensão de todos.'],
     ['Crianças podem ir?', 'Sim, as crianças são convidadas! A presença delas é confirmada por quem recebeu o convite da família.'],
-    ['Até quando posso confirmar? Posso mudar a resposta?', 'Confirme até 20 de dezembro de 2026. Até essa data você pode mudar a resposta quantas vezes precisar, pelo mesmo link.'],
+    ['Até quando posso confirmar? Posso mudar a resposta?', 'Confirme até 31 de dezembro de 2026. Até essa data você pode mudar a resposta quantas vezes precisar, pelo mesmo link.'],
     ['Tem estacionamento?', 'Sim. Na igreja há estacionamento na frente; na festa, estacionamento na rua do sítio.'],
     ['Há acessibilidade?', 'Sim, há rampa de acesso para pessoas com mobilidade reduzida.'],
     ['Tem transporte público perto?', 'Sim, há opções de transporte público próximas aos locais.'],
@@ -693,10 +693,11 @@ quem();
 
 /* ---------- RSVP ---------- */
 const prazoPassou = () => Date.now() > new Date(CONFIG.PRAZO_RSVP).getTime();
-function rsvpBusca(erro = '') {
-  $('#rsvp').innerHTML = `<form id="buscaF"><label for="buscaIn">Digite seu nome completo (como está no convite) ou o código do convite</label>
+function rsvpBusca(erro = '', okMsg = '') {
+  $('#rsvp').innerHTML = `${okMsg ? `<div class="msg ok" style="margin:0 0 18px">${okMsg}<div style="margin-top:10px"><button type="button" class="btn out sm" id="rsvpVer">Ver ou alterar essa resposta</button></div></div>` : ''}<form id="buscaF"><label for="buscaIn">${okMsg ? 'Outra pessoa vai confirmar? ' : ''}Digite seu nome completo (como está no convite) ou o código do convite</label>
     <div class="row"><input id="buscaIn" autocomplete="name" required placeholder="Ex.: Maria da Silva"><button class="btn" style="flex:0 0 auto">Buscar convite</button></div>
     ${erro ? `<div class="msg err">${esc(erro)}</div>` : ''}<p class="muted small" style="margin:14px 0 0">Se você recebeu um link pelo WhatsApp, ele já abre o seu convite direto.</p></form>`;
+  $('#rsvpVer') && ($('#rsvpVer').onclick = () => eu ? rsvpForm() : rsvpBusca());
   $('#buscaF').onsubmit = async e => { e.preventDefault(); const v = $('#buscaIn').value.trim(); const b = e.target.querySelector('button'); b.disabled = true;
     try { const info = await api('buscarConvidado', /^[A-Za-z0-9]{6}$/.test(v) ? { codigo: v } : { nome: v }); setEu(info); rsvpForm(); }
     catch (err) { rsvpBusca(err.message); } };
@@ -708,7 +709,7 @@ function rsvpForm(sucesso = false) {
   const linha = p => `<div class="pess"><div><b>${esc(p.nome)}</b> ${p.tipo === 'Criança' ? '<span class="tag">criança</span>' : ''}</div>
     <div class="seg" data-p="${esc(p.codigo)}"><button type="button" class="y ${p.status === 'Confirmado' ? 'on' : ''}" data-v="Confirmado" ${fechado ? 'disabled' : ''}>Vou</button><button type="button" class="n ${p.status === 'Não vai' ? 'on' : ''}" data-v="Não vai" ${fechado ? 'disabled' : ''}>Não vou</button></div></div>`;
   $('#rsvp').innerHTML = `<h3>Olá, ${esc(g.nome.split(' ')[0])}!</h3>
-    <p class="muted" style="margin:0 0 6px">${resp ? 'Sua resposta está registrada. Se precisar, você pode alterar até 20/12.' : 'Marque abaixo quem vai estar com a gente:'}</p>
+    <p class="muted" style="margin:0 0 6px">${resp ? 'Sua resposta está registrada. Se precisar, você pode alterar até 31/12.' : 'Marque abaixo quem vai estar com a gente:'}</p>
     ${sucesso ? `<div class="msg ok">Resposta enviada! ${pessoas.some(p => p.status === 'Confirmado') ? 'Que alegria ter você com a gente!' : 'Sentiremos sua falta, obrigado por avisar.'}</div>` : ''}
     <div>${pessoas.map(linha).join('')}</div>
     <label for="obsIn" style="margin-top:16px">Recado ou restrição alimentar (opcional)</label><textarea id="obsIn" rows="2" maxlength="500" ${fechado ? 'disabled' : ''}>${esc(eu.obs || '')}</textarea>
@@ -716,7 +717,7 @@ function rsvpForm(sucesso = false) {
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center">
       ${fechado ? '' : `<button class="btn" id="rsvpOk">${resp ? 'Atualizar resposta' : 'Enviar resposta'}</button>`}
       ${pessoas.some(p => p.status === 'Confirmado') ? `<a class="btn out" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent('Casamento Luan & Amanda')}&dates=20270109T170000Z/20270110T010000Z&location=${encodeURIComponent(CONFIG.LOCAIS.ig.end)}&details=${encodeURIComponent('Cerimônia 14h na Paróquia N. Sra. Aparecida. Recepção 15h no Espaço Dois Irmãos.')}">${ico('cal')} Salvar na agenda</a>` : ''}
-      <button class="btn out sm" id="rsvpOutro" type="button" style="margin-left:auto">Não sou ${esc(g.nome.split(' ')[0])}</button></div><div id="rsvpErr"></div>`;
+      <button class="btn out sm" id="rsvpOutro" type="button" style="margin-left:auto">Confirmar outro convite</button></div><div id="rsvpErr"></div>`;
   $$('#rsvp .seg button').forEach(b => b.onclick = () => { const s = b.parentElement; s.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   $('#rsvpOutro').onclick = () => { eu = null; store.set('eu', null); quem(); rsvpBusca(); };
   const ok = $('#rsvpOk'); if (!ok) return;
@@ -725,7 +726,11 @@ function rsvpForm(sucesso = false) {
     if (respostas.some(r => !r.status)) { $('#rsvpErr').innerHTML = '<div class="msg err">Marque "Vou" ou "Não vou" para cada pessoa.</div>'; return; }
     ok.disabled = true; ok.textContent = 'Enviando...';
     try { await api('confirmar', { codigo: g.codigo, respostas, obs: $('#obsIn').value });
-      respostas.forEach(r => pessoas.find(p => p.codigo === r.codigo).status = r.status); eu.obs = $('#obsIn').value; rsvpForm(true); }
+      respostas.forEach(r => pessoas.find(p => p.codigo === r.codigo).status = r.status); eu.obs = $('#obsIn').value;
+      /* volta para a busca: no mesmo celular/computador outra pessoa pode confirmar o convite dela */
+      store.set('eu', null); const vai = respostas.some(r => r.status === 'Confirmado');
+      rsvpBusca('', `<b>Resposta de ${esc(g.nome.split(' ')[0])} registrada!</b> ${vai ? 'Que alegria ter você com a gente!' : 'Sentiremos sua falta, obrigado por avisar.'}`);
+      $('#confirmar').scrollIntoView({ behavior: 'smooth' }); }
     catch (err) { if (/não encontrado/i.test(err.message)) { eu = null; store.set('eu', null); quem(); return rsvpBusca('Este convite não está mais na lista. Fale com os noivos.'); } ok.disabled = false; ok.textContent = 'Enviar resposta'; $('#rsvpErr').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; }
   };
 }
@@ -970,7 +975,7 @@ const stTag = s => `<span class="tag ${s === 'Confirmado' ? 'c' : s === 'Não va
 const waLink = (tel, txt) => { const t = String(tel || '').replace(/\D/g, ''); return 'https://wa.me/' + (t ? (t.length <= 11 ? '55' + t : t) : '') + '?text=' + encodeURIComponent(txt); };
 const familia = g => { const ms = P ? membros(g).map(m => m.nome.split(' ')[0]) : []; return ms.length ? 'você, ' + (ms.length > 1 ? ms.slice(0, -1).join(', ') + ' e ' + ms.at(-1) : ms[0]) : 'você'; };
 const txtConvite = g => `Olá, ${g.nome.split(' ')[0]}! Com muita alegria convidamos ${familia(g)} para o nosso casamento, dia 09/01/2027 às 14h. Todas as informações e a confirmação de presença estão no seu convite: ${linkConvite(g.codigo)}\nCom carinho, Luan & Amanda`;
-const txtLembrete = g => `Oi, ${g.nome.split(' ')[0]}! Passando para lembrar de confirmar a presença ${familia(g) === 'você' ? 'sua' : 'de ' + familia(g)} no casamento de Luan & Amanda até 20/12. É rapidinho pelo link: ${linkConvite(g.codigo)}`;
+const txtLembrete = g => `Oi, ${g.nome.split(' ')[0]}! Passando para lembrar de confirmar a presença ${familia(g) === 'você' ? 'sua' : 'de ' + familia(g)} no casamento de Luan & Amanda até 31/12. É rapidinho pelo link: ${linkConvite(g.codigo)}`;
 function painel() {
   const tabs = [['resumo', 'Resumo'], ['conv', 'Convidados'], ['pres', 'Presentes recebidos'], ['lista', 'Lista de presentes'], ['grav', 'Gravata'], ['msg', 'Recados'], ['fotos', 'Fotos'], ['div', 'Convite e QR Code']];
   const pendG = (P.gravata || []).filter(g => !g.confirmado).length; const pend = P.mensagens.filter(m => !m.aprovado).length + P.fotos.filter(f => !f.aprovado).length;
@@ -986,7 +991,7 @@ function painel() {
       <div class="stat"><b style="color:var(--no)">${n('Não vai')}</b><span>Não vão</span></div><div class="stat"><b>${n('Pendente')}</b><span>Pendentes</span></div>
       <div class="stat"><b>${brl(soma)}</b><span>Presentes informados (${P.presentes.length})</span></div><div class="stat"><b>${pend}</b><span>Recados/fotos aguardando aprovação</span></div>${P.gravataConfig?.ativa ? `<div class="stat"><b>${brl((P.gravata || []).filter(g => g.confirmado).reduce((a, g) => a + g.valor, 0))}</b><span>Gravata (${pendG} Pix a confirmar)</span></div>` : ''}</div>
       <div class="bar" role="img" aria-label="Proporção de respostas"><i style="width:${pc('Confirmado')};background:var(--ok)"></i><i style="width:${pc('Não vai')};background:#d39a92"></i><i style="width:${pc('Pendente')};background:var(--silver)"></i></div>
-      <p class="muted small">Prazo de confirmação: 20/12/2026. ${DEMO ? '' : 'A lista completa fica na sua Planilha Google, que pode ser baixada em Excel (Arquivo → Fazer download → .xlsx).'}</p>
+      <p class="muted small">Prazo de confirmação: 31/12/2026. ${DEMO ? '' : 'A lista completa fica na sua Planilha Google, que pode ser baixada em Excel (Arquivo → Fazer download → .xlsx).'}</p>
       <h3 style="margin-top:20px">Respostas recentes</h3>${tabela(C.filter(g => g.respondidoEm).sort((a, b) => String(b.respondidoEm).localeCompare(String(a.respondidoEm))).slice(0, 8), false)}`;
   }
   if (aba === 'conv') {
