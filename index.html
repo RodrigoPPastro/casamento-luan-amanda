@@ -142,7 +142,10 @@ label{font-size:14px;color:var(--soft);display:block;margin:0 0 6px}
 .seg button{border:0;background:#fff;font:600 14px Lora,serif;padding:10px 16px;min-height:44px;cursor:pointer;color:var(--soft)}
 .seg button.on.y{background:var(--navy);color:#fff}.seg button.on.n{background:#efe3e1;color:var(--no)}
 .clsrow select{flex:0 0 auto}.clsrow select[id$=L]{width:185px}.clsrow select[id$=K]{width:190px}@media(max-width:600px){.clsrow select{flex:1 1 100%;width:auto!important}}
-.tag.pd{background:#f6ecd2;color:#7a5a12}.tag.lp{background:#eef2f8;color:var(--navy2)}.cls{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.tag.pd{background:#f6ecd2;color:#7a5a12}
+tr.mem.hid{display:none!important}
+.famBtn{display:inline-flex;align-items:center;gap:6px;margin-top:6px;border:1px solid var(--ser);background:#fff;color:var(--navy);border-radius:999px;padding:5px 12px;font:600 13px Lora;cursor:pointer}
+.famBtn i{font-style:normal;transition:transform .2s;display:inline-block}.famBtn.on i{transform:rotate(90deg)}.tag.lp{background:#eef2f8;color:var(--navy2)}.cls{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .tag{display:inline-block;font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--ser2);color:var(--navy2);white-space:nowrap}
 .tag.c{background:#e3f2ea;color:var(--ok)}.tag.n{background:#f6e6e3;color:var(--no)}
 
@@ -1013,7 +1016,8 @@ function painel() {
     const draw = () => { const q = N($('#fq').value), s = $('#fs').value, l = $('#fl').value, k = $('#fk').value;
       const ok = g => (!q || N(g.nome).includes(q)) && (!s || g.status === s) && (!l || (l === '-' ? !g.lado : g.lado === l)) && (!k || (k === '*' ? g.padrinho : g.parentesco === k));
       if (l || k) { const f = P.convidados.filter(ok).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); $('#tbl').innerHTML = `<p class="muted small" style="margin:0 0 8px">${f.length} pessoa(s) · ${f.filter(g => g.status === 'Confirmado').length} confirmada(s)</p>` + tabela(f, true); return; }
-      $('#tbl').innerHTML = tabela(agrupado().filter(g => ok(g) || membros(g).some(ok) || (chefe(g) && ok(chefe(g)))), true); };
+      const rec = !q && !s; $('#tbl').innerHTML = (rec && P.convidados.some(g => chefe(g)) ? `<p style="margin:0 0 8px;text-align:right"><button type="button" class="btn sm out" id="famTodas">${famAbertas.size ? 'Recolher todas as famílias' : 'Abrir todas as famílias'}</button></p>` : '') + tabela(agrupado().filter(g => ok(g) || membros(g).some(ok) || (chefe(g) && ok(chefe(g)))), true, rec);
+      $('#famTodas') && ($('#famTodas').onclick = () => { if (famAbertas.size) famAbertas.clear(); else P.convidados.filter(g => !chefe(g) && membros(g).length).forEach(g => famAbertas.add(g.codigo)); draw(); }); };
     $('#fq').oninput = draw; $('#fs').onchange = draw; $('#fl').onchange = draw; $('#fk').onchange = draw; draw();
     $('#addF').onsubmit = async e => { e.preventDefault(); const tipo = $('#at').value, resp = $('#ar').value;
       if (tipo === 'Criança' && !resp) { $('#addMsg').innerHTML = '<div class="msg err">Criança precisa estar "Junto com" um adulto.</div>'; return; }
@@ -1123,6 +1127,9 @@ function painel() {
   }
   B.onclick = async e => {
     const m = e.target.closest('[data-mod]'); if (m) { const [t, a, id] = m.dataset.mod.split(':'); m.disabled = true; await api('moderar', { senha, tipo: { foto: 'foto', pres: 'presente', grav: 'gravata' }[t] || 'msg', acao: a, id }); await recarregar(); atualizarSite(); return; }
+    const ft = e.target.closest('[data-famtg]'); if (ft) { const k = ft.dataset.famtg, ab = !famAbertas.has(k); ab ? famAbertas.add(k) : famAbertas.delete(k);
+      $$(`#tbl tr.mem[data-fam="${k}"]`).forEach(r => r.classList.toggle('hid', !ab)); ft.classList.toggle('on', ab); ft.innerHTML = `<i>›</i> ${ab ? 'Esconder' : 'Ver'} quem vai junto (${membros(P.convidados.find(g => g.codigo === k)).length})`;
+      const bt = $('#famTodas'); if (bt) bt.textContent = famAbertas.size ? 'Recolher todas as famílias' : 'Abrir todas as famílias'; return; }
     const c = e.target.closest('[data-cp]'); if (c) return copiar(linkConvite(c.dataset.cp), c);
     const ed = e.target.closest('[data-ed]'); if (ed) return editar(P.convidados.find(g => g.codigo === ed.dataset.ed));
     const d = e.target.closest('[data-del]'); if (d) { if (d.dataset.ok) { d.disabled = true; await api('excluirConvidado', { senha, codigo: d.dataset.del }); return recarregar(); }
@@ -1139,6 +1146,7 @@ const camposClasse = (pre, g = {}) => `<div class="row clsrow" style="margin-top
 const lerClasse = pre => ({ lado: $('#' + pre + 'L').value, parentesco: $('#' + pre + 'K').value, padrinho: $('#' + pre + 'D').checked });
 const tagsClasse = g => { const t = [g.parentesco, g.lado && (g.lado === 'Dos dois' ? 'dos dois' : 'lado ' + (g.lado === 'Noiva' ? 'da noiva' : 'do noivo'))].filter(Boolean).join(' · ');
   return (t || g.padrinho) ? `<div class="cls">${t ? `<span class="tag lp">${esc(t)}</span>` : ''}${g.padrinho ? `<span class="tag pd">${g.tipo === 'Criança' ? 'Pajem/Daminha' : /a$/i.test(g.parentesco || '') || ['Mãe', 'Avó', 'Bisavó'].includes(g.parentesco) ? 'Madrinha' : 'Padrinho'}</span>` : ''}</div>` : ''; };
+const famAbertas = new Set();
 function chefe(g) { if (!g || !g.responsavel) return null; const r = String(g.responsavel).trim(); return P.convidados.find(x => x !== g && (x.codigo === r.toUpperCase() || N(x.nome) === N(r))) || null; }
 function membros(g) { return P.convidados.filter(x => chefe(x) === g); }
 function agrupado() { const principais = P.convidados.filter(g => !chefe(g)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); return principais.flatMap(g => [g, ...membros(g)]); }
@@ -1160,11 +1168,12 @@ function editar(g) {
     try { await api('editarConvidado', { senha, codigo: g.codigo, nome: $('#en').value.trim(), tipo, telefone: $('#ep').value, responsavel: resp, status: $('#es').value, ...lerClasse('e') }); fechar(); recarregar(); }
     catch (x) { e.target.querySelector('button').disabled = false; $('#edMsg').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; } };
 }
-function tabela(lista, acoes) {
+function tabela(lista, acoes, recolher = false) {
   if (!lista.length) return '<div class="empty">Nenhum convidado aqui.</div>';
   return `<table class="stack"><thead><tr><th>Nome</th><th>Tipo</th><th>Status</th><th>Respondido</th><th>Recado</th>${acoes ? '<th>Ações</th>' : ''}</tr></thead><tbody>${lista.map(g => { const ch = chefe(g), ms = membros(g);
-    return `<tr${ch && acoes ? ' style="background:#f7f9fd"' : ''}>
-    <td>${ch && acoes ? '<span class="muted" style="margin-right:6px">↳</span>' : ''}<b>${esc(g.nome)}</b><br><small class="muted">${ch ? 'no convite de ' + esc(ch.nome.split(' ')[0]) : ms.length ? 'convite de ' + (ms.length + 1) + ' pessoas' : esc(g.codigo)}</small>${tagsClasse(g)}</td>
+    const oculto = recolher && ch && !famAbertas.has(ch.codigo), ab = famAbertas.has(g.codigo);
+    return `<tr${ch && acoes ? ` style="background:#f7f9fd"${recolher ? ` class="mem${oculto ? ' hid' : ''}" data-fam="${esc(ch.codigo)}"` : ''}` : ''}>
+    <td>${ch && acoes ? '<span class="muted" style="margin-right:6px">↳</span>' : ''}<b>${esc(g.nome)}</b><br><small class="muted">${ch ? 'no convite de ' + esc(ch.nome.split(' ')[0]) : ms.length ? 'convite de ' + (ms.length + 1) + ' pessoas · ' + [g, ...ms].filter(x => x.status === 'Confirmado').length + ' confirmado(s)' : esc(g.codigo)}</small>${tagsClasse(g)}${recolher && ms.length ? `<br><button type="button" class="famBtn${ab ? ' on' : ''}" data-famtg="${esc(g.codigo)}"><i>›</i> ${ab ? 'Esconder' : 'Ver'} quem vai junto (${ms.length})</button>` : ''}</td>
     <td>${esc(g.tipo)}</td><td>${stTag(g.status)}</td><td>${g.respondidoEm ? dt(g.respondidoEm) : ''}</td><td>${esc(g.obs || '')}</td>
     ${acoes ? `<td><div class="acts">${!ch && g.tipo !== 'Criança' ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(g.telefone, txtConvite(g))}">Convite</a>${[g, ...ms].some(x => x.status === 'Pendente') ? `<a class="btn sm out" target="_blank" rel="noopener" href="${waLink(g.telefone, txtLembrete(g))}">Lembrete</a>` : ''}<button class="btn sm out" data-cp="${esc(g.codigo)}">Copiar link</button>` : ''}${ch && g.tipo !== 'Criança' && String(g.telefone || '').replace(/\D/g, '').length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(g.telefone, txtConvite(g))}">Convite</a>${[ch, ...membros(ch)].some(x => x.status === 'Pendente') ? `<a class="btn sm out" target="_blank" rel="noopener" href="${waLink(g.telefone, txtLembrete(g))}">Lembrete</a>` : ''}` : ''}<button class="btn sm out" data-ed="${esc(g.codigo)}">Editar</button><button class="btn sm out" data-del="${esc(g.codigo)}">Excluir</button></div></td>` : ''}</tr>`; }).join('')}</tbody></table>`;
 }
