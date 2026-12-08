@@ -264,6 +264,9 @@ footer .soc a{display:inline-flex;align-items:center;gap:8px;border:1px solid rg
 .ov .box{background:var(--bg);border-radius:22px;max-width:520px;width:100%;padding:28px;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.25);max-height:calc(100vh - 32px);overflow-y:auto}
 .x{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;background:none;font-size:28px;color:var(--soft);cursor:pointer;border-radius:50%}
 .x:hover{background:var(--ser2)}
+.pixdica{background:#fff7e0;border:1px solid #f0d58a;color:#6b5210;border-radius:12px;padding:10px 12px;font-size:14px;margin-top:10px}
+@keyframes pulsa{0%,100%{box-shadow:0 0 0 0 rgba(38,75,130,.45)}50%{box-shadow:0 0 0 10px rgba(38,75,130,0)}}
+#pixFeito.chama{animation:pulsa 1.2s ease-in-out 4}
 .qr{display:grid;place-items:center;background:#fff;border-radius:16px;padding:14px;margin:14px auto;width:fit-content;border:1px solid var(--line)}
 .qr svg{width:210px;height:210px}
 .copy{display:flex;gap:8px}.copy input{font-size:13px;font-family:ui-monospace,monospace}
@@ -676,7 +679,7 @@ async function demo(a, p) {
       try { save(); } catch { throw new Error('Sem espaço no modo demonstração.'); } return { id: x.id, foto: x.foto }; }
     case 'excluirItemLista': adm(); d.lista = d.lista.filter(x => x.id !== p.id); save(); return { ok: true };
     case 'importarPresentes': adm(); if (d.lista.length) throw new Error('A lista já foi criada.'); d.lista = p.itens.map((x, i) => ({ id: 'l' + i + Date.now(), nome: x.nome, desc: x.desc, valor: x.valor, ico: x.ico || 'gift', foto: '' })); save(); return { ok: true };
-    case 'registrarPresente': d.presentes.push({ id: 'p' + Date.now(), data: new Date().toISOString(), nome: p.nome, presente: p.presente, valor: p.valor, mensagem: p.mensagem }); save(); return { ok: true };
+    case 'registrarPresente': d.presentes.push({ id: 'p' + Date.now(), data: new Date().toISOString(), codigo: p.codigo || '', nome: p.nome, presente: p.presente, valor: p.valor, mensagem: p.mensagem }); save(); return { ok: true };
     case 'painel': adm(); return { convidados: d.convidados, mensagens: d.mensagens, fotos: d.fotos.map(f => ({ ...f, arquivo: '' })), presentes: d.presentes, lista: d.lista, gravata: d.gravata, siteConfig: siteDemo(d), gravataConfig: { ativa: d.config.gravataAtiva, nomes: d.config.gravataNomes, valor: d.config.gravataValor, pedacos: d.config.gravataPedacos } };
     case 'moderar': { adm(); const k = { foto: 'fotos', presente: 'presentes', gravata: 'gravata' }[p.tipo] || 'mensagens'; const i = d[k].findIndex(x => x.id === p.id);
       if (i >= 0) { if (p.acao === 'aprovar') { d[k][i].aprovado = true; d[k][i].confirmado = true; } else d[k].splice(i, 1); } save(); return { ok: true }; }
@@ -790,12 +793,20 @@ function pixModal({ titulo, desc, valor, sugerido, nota, registrar, obrigado }) 
   const render = () => { const v = val(), code = pixPayload(v);
     $('#pixArea').innerHTML = `<div class="qr">${qrSvg(code)}</div><div style="text-align:center;font:600 24px Lora,serif;color:var(--navy)">${v ? brl(v) : 'Digite o valor'}</div>
       <label style="margin-top:10px">Pix copia e cola</label><div class="copy"><input readonly value="${esc(code)}" onclick="this.select()"><button class="btn sm" type="button" id="cpy">Copiar</button></div>
-      <p class="muted small" style="margin:8px 0 0">Ou use a chave (e-mail): <b>${esc(CONFIG.PIX.chave)}</b> · ${esc(CONFIG.PIX.nome)} · ${esc(CONFIG.PIX.banco)}</p>`;
+      <p class="muted small" style="margin:8px 0 0">Ou use a chave (e-mail): <b>${esc(CONFIG.PIX.chave)}</b> · ${esc(CONFIG.PIX.nome)} · ${esc(CONFIG.PIX.banco)}</p>
+      <div class="pixdica"><b>Importante:</b> depois de pagar no app do banco, volte aqui e toque em <b>"Já fiz o Pix"</b>, lá embaixo. É assim que os noivos ficam sabendo do seu presente.</div>`;
     $('#cpy').onclick = e => copiar(code, e.currentTarget); };
   render(); if (!valor) $('#pv').oninput = render;
+  /* quando o convidado volta do app do banco, leva até o botão "Já fiz o Pix" */
+  let saiu = false, feito = false;
+  const aoVoltar = () => { const b = $('#pixFeito'); if (!b) return document.removeEventListener('visibilitychange', aoVoltar);
+    if (document.visibilityState === 'hidden') { saiu = true; return; }
+    if (saiu && !feito) { if (!$('#pixVolta')) b.insertAdjacentHTML('beforebegin', '<div class="pixdica" id="pixVolta" style="margin-top:14px">Já pagou? Toque no botão abaixo para registrar o presente.</div>');
+      b.scrollIntoView({ behavior: 'smooth', block: 'center' }); b.classList.remove('chama'); void b.offsetWidth; b.classList.add('chama'); } };
+  document.addEventListener('visibilitychange', aoVoltar);
   $('#pixFeito').onclick = async e => { const v = val(); if (!v) { $('#pixMsg').innerHTML = '<div class="msg err">Digite o valor.</div>'; return; } e.currentTarget.disabled = true;
     try { await registrar({ codigo: eu?.convidado.codigo || '', nome: $('#pn').value.trim(), valor: v, mensagem: $('#pm').value });
-      $('#pixMsg').innerHTML = `<div class="msg ok">${obrigado}</div>`; }
+      feito = true; $('#pixVolta')?.remove(); $('#pixMsg').innerHTML = `<div class="msg ok">${obrigado}</div>`; }
     catch (err) { e.currentTarget.disabled = false; $('#pixMsg').innerHTML = `<div class="msg err">${esc(err.message)}</div>`; } };
 }
 function presente(p) {
@@ -1041,7 +1052,17 @@ function painel() {
   if (aba === 'pres') {
     const soma = P.presentes.reduce((a, p) => a + Number(p.valor || 0), 0);
     B.innerHTML = `<h3 style="font-size:30px">Presentes informados · ${brl(soma)}</h3><p class="muted" style="margin:-6px 0 6px">${P.presentes.length} presente(s) de ${new Set(P.presentes.map(p => N(p.nome || p.codigo || p.id))).size} pessoa(s)</p><p class="muted small">Registrados quando o convidado clica em "Já fiz o Pix". Confira no extrato do banco: o Pix direto não é confirmado automaticamente.</p>
-      ${P.presentes.length ? `<table class="stack"><thead><tr><th>Data</th><th>Quem</th><th>Presente</th><th>Valor</th><th>Recado</th><th></th></tr></thead><tbody>${P.presentes.slice().reverse().map(p => `<tr><td>${dt(p.data)}</td><td>${esc(p.nome || '(anônimo)')}</td><td>${esc(p.presente)}</td><td class="num">${brl(p.valor)}</td><td>${esc(p.mensagem)}</td><td><button class="btn sm out" data-mod="pres:excluir:${esc(p.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum presente informado ainda.</div>'}`;
+      <details class="card" style="margin:0 0 16px"${P.presentes.length ? '' : ' open'}><summary style="cursor:pointer;font-weight:600;color:var(--navy)">+ Registrar um Pix que caiu na conta</summary>
+        <p class="muted small" style="margin:8px 0 10px">Para quando o convidado pagou mas não tocou em "Já fiz o Pix". O presente entra na lista e no total.</p>
+        <form id="presF" class="row"><input id="rpN" placeholder="Quem deu (nome)" required><input id="rpP" list="rpL" placeholder="Presente (ex.: Ar-condicionado no verão carioca)" required><datalist id="rpL">${LISTA.map(x => `<option value="${esc(x.nome)}">`).join('')}</datalist>
+        <input id="rpV" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Valor (R$)" required style="flex:0 0 140px"><input id="rpM" placeholder="Recado (opcional)"><button class="btn" style="flex:0 0 auto">Registrar</button></form><div id="presMsg"></div></details>
+      ${P.presentes.length ? `<table class="stack"><thead><tr><th>Data</th><th>Quem</th><th>Presente</th><th>Valor</th><th>Recado</th><th></th></tr></thead><tbody>${P.presentes.slice().reverse().map(p => `<tr><td>${dt(p.data)}</td><td>${esc(p.nome || '(anônimo)')}${p.codigo === 'PAINEL' ? '<br><small class="muted">lançado no painel</small>' : ''}</td><td>${esc(p.presente)}</td><td class="num">${brl(p.valor)}</td><td>${esc(p.mensagem)}</td><td><button class="btn sm out" data-mod="pres:excluir:${esc(p.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<div class="empty">Nenhum presente informado ainda.</div>'}`;
+  }
+  if (aba === 'pres') {
+    $('#rpP').oninput = () => { const it = LISTA.find(x => x.nome === $('#rpP').value); if (it?.valor && !$('#rpV').value) $('#rpV').value = it.valor; };
+    $('#presF').onsubmit = async e => { e.preventDefault(); const b = e.target.querySelector('button'); b.disabled = true;
+      try { await api('registrarPresente', { codigo: 'PAINEL', nome: $('#rpN').value.trim(), presente: $('#rpP').value.trim(), valor: Number($('#rpV').value), mensagem: $('#rpM').value.trim() }); await recarregar(); }
+      catch (x) { b.disabled = false; $('#presMsg').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; } };
   }
   if (aba === 'lista') {
     const L = P.lista || [];
