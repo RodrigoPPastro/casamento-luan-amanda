@@ -141,6 +141,8 @@ label{font-size:14px;color:var(--soft);display:block;margin:0 0 6px}
 .seg{display:inline-flex;border:1.5px solid var(--line);border-radius:999px;overflow:hidden;flex:none}
 .seg button{border:0;background:#fff;font:600 14px Lora,serif;padding:10px 16px;min-height:44px;cursor:pointer;color:var(--soft)}
 .seg button.on.y{background:var(--navy);color:#fff}.seg button.on.n{background:#efe3e1;color:var(--no)}
+.clsrow select{flex:0 0 auto}.clsrow select[id$=L]{width:185px}.clsrow select[id$=K]{width:190px}@media(max-width:600px){.clsrow select{flex:1 1 100%;width:auto!important}}
+.tag.pd{background:#f6ecd2;color:#7a5a12}.tag.lp{background:#eef2f8;color:var(--navy2)}.cls{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .tag{display:inline-block;font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--ser2);color:var(--navy2);white-space:nowrap}
 .tag.c{background:#e3f2ea;color:var(--ok)}.tag.n{background:#f6e6e3;color:var(--no)}
 
@@ -623,9 +625,9 @@ async function api(action, payload = {}) {
 function db() {
   return store.get('db3', {
     convidados: [
-      { codigo: 'DEMO01', nome: 'Maria Silva', tipo: 'Adulto', responsavel: '', telefone: '21999990001', status: 'Pendente', obs: '' },
+      { codigo: 'DEMO01', nome: 'Maria Silva', tipo: 'Adulto', responsavel: '', telefone: '21999990001', status: 'Pendente', obs: '', lado: 'Noiva', parentesco: 'Tia', padrinho: true },
       { codigo: 'DEMO02', nome: 'Pedro Silva', tipo: 'Criança', responsavel: 'DEMO01', telefone: '', status: 'Pendente', obs: '' },
-      { codigo: 'DEMO03', nome: 'João Souza', tipo: 'Adulto', responsavel: '', telefone: '21999990002', status: 'Confirmado', respondidoEm: new Date().toISOString(), obs: '' },
+      { codigo: 'DEMO03', nome: 'João Souza', tipo: 'Adulto', responsavel: '', telefone: '21999990002', status: 'Confirmado', respondidoEm: new Date().toISOString(), obs: '', lado: 'Noivo', parentesco: 'Amigo', padrinho: false },
       { codigo: 'DEMO05', nome: 'Ana Souza', tipo: 'Adulto', responsavel: 'DEMO03', telefone: '', status: 'Confirmado', respondidoEm: new Date().toISOString(), obs: '' },
       { codigo: 'DEMO06', nome: 'Lucas Souza', tipo: 'Criança', responsavel: 'DEMO03', telefone: '', status: 'Confirmado', respondidoEm: new Date().toISOString(), obs: '' },
       { codigo: 'DEMO07', nome: 'Sofia Souza', tipo: 'Criança', responsavel: 'DEMO03', telefone: '', status: 'Pendente', obs: '' },
@@ -673,10 +675,10 @@ async function demo(a, p) {
     case 'moderar': { adm(); const k = { foto: 'fotos', presente: 'presentes', gravata: 'gravata' }[p.tipo] || 'mensagens'; const i = d[k].findIndex(x => x.id === p.id);
       if (i >= 0) { if (p.acao === 'aprovar') { d[k][i].aprovado = true; d[k][i].confirmado = true; } else d[k].splice(i, 1); } save(); return { ok: true }; }
     case 'adicionarConvidado': { adm(); const L = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c; do { c = Array.from({ length: 6 }, () => L[Math.floor(Math.random() * L.length)]).join(''); } while (d.convidados.some(x => x.codigo === c));
-      d.convidados.push({ codigo: c, nome: p.nome, tipo: p.tipo, responsavel: p.responsavel || '', telefone: p.telefone || '', status: 'Pendente', obs: '' }); save(); return { codigo: c }; }
+      d.convidados.push({ codigo: c, nome: p.nome, tipo: p.tipo, responsavel: p.responsavel || '', telefone: p.telefone || '', status: 'Pendente', obs: '', lado: p.lado || '', parentesco: p.parentesco || '', padrinho: !!p.padrinho }); save(); return { codigo: c }; }
     case 'excluirConvidado': { adm(); const g = d.convidados.find(x => x.codigo === p.codigo); if (g) d.convidados.forEach(x => { if (filho(x, g)) x.responsavel = ''; }); d.convidados = d.convidados.filter(x => x.codigo !== p.codigo); save(); return { ok: true }; }
     case 'editarConvidado': { adm(); const g = d.convidados.find(x => x.codigo === p.codigo); if (!g) throw new Error('Convidado não encontrado.');
-      Object.assign(g, { nome: p.nome, tipo: p.tipo, telefone: p.telefone, responsavel: p.responsavel || '' }); if (p.status && p.status !== g.status) { g.status = p.status; g.respondidoEm = new Date().toISOString(); } save(); return { ok: true }; }
+      Object.assign(g, { nome: p.nome, tipo: p.tipo, telefone: p.telefone, responsavel: p.responsavel || '', lado: p.lado || '', parentesco: p.parentesco || '', padrinho: !!p.padrinho }); if (p.status && p.status !== g.status) { g.status = p.status; g.respondidoEm = new Date().toISOString(); } save(); return { ok: true }; }
   }
   throw new Error('Ação inválida');
 }
@@ -974,9 +976,10 @@ function login(err = '') {
 async function recarregar() { P = await api('painel', { senha }); painel(); }
 const stTag = s => `<span class="tag ${s === 'Confirmado' ? 'c' : s === 'Não vai' ? 'n' : ''}">${esc(s)}</span>`;
 const waLink = (tel, txt) => { const t = String(tel || '').replace(/\D/g, ''); return 'https://wa.me/' + (t ? (t.length <= 11 ? '55' + t : t) : '') + '?text=' + encodeURIComponent(txt); };
-const familia = g => { const ms = P ? membros(g).map(m => m.nome.split(' ')[0]) : []; return ms.length ? 'você, ' + (ms.length > 1 ? ms.slice(0, -1).join(', ') + ' e ' + ms.at(-1) : ms[0]) : 'você'; };
-const txtConvite = g => `Olá, ${g.nome.split(' ')[0]}! Com muita alegria convidamos ${familia(g)} para o nosso casamento, dia 09/01/2027 às 14h. Todas as informações e a confirmação de presença estão no seu convite: ${linkConvite(g.codigo)}\nCom carinho, Luan & Amanda`;
-const txtLembrete = g => `Oi, ${g.nome.split(' ')[0]}! Passando para lembrar de confirmar a presença ${familia(g) === 'você' ? 'sua' : 'de ' + familia(g)} no casamento de Luan & Amanda até 31/12. É rapidinho pelo link: ${linkConvite(g.codigo)}`;
+const raiz = g => (P && chefe(g)) || g;
+const familia = g => { const r = raiz(g), ms = P ? [r, ...membros(r)].filter(x => x !== g).map(m => m.nome.split(' ')[0]) : []; return ms.length ? 'você, ' + (ms.length > 1 ? ms.slice(0, -1).join(', ') + ' e ' + ms.at(-1) : ms[0]) : 'você'; };
+const txtConvite = g => `Olá, ${g.nome.split(' ')[0]}! Com muita alegria convidamos ${familia(g)} para o nosso casamento, dia 09/01/2027 às 14h. Todas as informações e a confirmação de presença estão no seu convite: ${linkConvite(raiz(g).codigo)}\nCom carinho, Luan & Amanda`;
+const txtLembrete = g => `Oi, ${g.nome.split(' ')[0]}! Passando para lembrar de confirmar a presença ${familia(g) === 'você' ? 'sua' : 'de ' + familia(g)} no casamento de Luan & Amanda até 31/12. É rapidinho pelo link: ${linkConvite(raiz(g).codigo)}`;
 function painel() {
   const tabs = [['resumo', 'Resumo'], ['conv', 'Convidados'], ['pres', 'Presentes recebidos'], ['lista', 'Lista de presentes'], ['grav', 'Gravata'], ['msg', 'Recados'], ['fotos', 'Fotos'], ['div', 'Convite e QR Code']];
   const pendG = (P.gravata || []).filter(g => !g.confirmado).length; const pend = P.mensagens.filter(m => !m.aprovado).length + P.fotos.filter(f => !f.aprovado).length;
@@ -993,28 +996,34 @@ function painel() {
       <div class="stat"><b>${brl(soma)}</b><span>Presentes informados (${P.presentes.length})</span></div><div class="stat"><b>${pend}</b><span>Recados/fotos aguardando aprovação</span></div>${P.gravataConfig?.ativa ? `<div class="stat"><b>${brl((P.gravata || []).filter(g => g.confirmado).reduce((a, g) => a + g.valor, 0))}</b><span>Gravata (${pendG} Pix a confirmar)</span></div>` : ''}</div>
       <div class="bar" role="img" aria-label="Proporção de respostas"><i style="width:${pc('Confirmado')};background:var(--ok)"></i><i style="width:${pc('Não vai')};background:#d39a92"></i><i style="width:${pc('Pendente')};background:var(--silver)"></i></div>
       <p class="muted small">Prazo de confirmação: 31/12/2026. ${DEMO ? '' : 'A lista completa fica na sua Planilha Google, que pode ser baixada em Excel (Arquivo → Fazer download → .xlsx).'}</p>
+      ${C.some(g => g.lado || g.padrinho) ? `<h3 style="margin-top:20px">Por lado</h3><div class="stats">${[...LADOS, ''].map(l => { const L = C.filter(g => (g.lado || '') === l); return L.length ? `<div class="stat"><b>${L.filter(g => g.status === 'Confirmado').length}<small style="font-size:16px;color:var(--soft)"> / ${L.length}</small></b><span>${l ? (l === 'Dos dois' ? 'Dos dois' : 'Lado ' + (l === 'Noiva' ? 'da noiva' : 'do noivo')) : 'Sem classificação'} · confirmados / na lista (${L.filter(g => g.status === 'Pendente').length} pendentes)</span></div>` : ''; }).join('')}</div>
+      <p class="muted small">Padrinhos e madrinhas: ${C.filter(g => g.padrinho).length} (${C.filter(g => g.padrinho && g.status === 'Confirmado').length} confirmados). Filtre na aba Convidados.</p>` : ''}
       <h3 style="margin-top:20px">Respostas recentes</h3>${tabela(C.filter(g => g.respondidoEm).sort((a, b) => String(b.respondidoEm).localeCompare(String(a.respondidoEm))).slice(0, 8), false)}`;
   }
   if (aba === 'conv') {
     B.innerHTML = `<div class="tools"><input id="fq" placeholder="Buscar nome"><select id="fs"><option value="">Todos</option><option>Confirmado</option><option>Não vai</option><option>Pendente</option></select>
+      <select id="fl" aria-label="Filtrar por lado">${optSel(LADOS, '', 'Todos os lados')}<option value="-">Sem lado</option></select>
+      <select id="fk" aria-label="Filtrar por parentesco"><option value="">Todos os parentescos</option><option value="*">Só padrinhos e madrinhas</option>${PARENTESCOS.map(x => `<option>${x}</option>`).join('')}</select>
       <button class="btn sm out" id="csv">Exportar planilha (CSV)</button></div>
       <details class="card" style="margin-bottom:16px;padding:16px" open><summary style="cursor:pointer;font-weight:600">+ Adicionar convidado</summary>
-      <p class="muted small" style="margin:10px 0 0">Para uma família: cadastre primeiro quem recebe o convite (com o WhatsApp). Depois adicione a esposa, o marido e os filhos escolhendo <b>"Junto com"</b> essa pessoa. Ela confirma todos de uma vez.</p>
+      <p class="muted small" style="margin:10px 0 0">Para uma família: cadastre primeiro quem recebe o convite (com o WhatsApp). Depois adicione a esposa, o marido e os filhos escolhendo <b>"Junto com"</b> essa pessoa. Ela confirma todos de uma vez. Se alguém da família também tiver WhatsApp cadastrado, aparece um botão de convite para essa pessoa (mesmo link da família).</p>
       <form id="addF" class="row" style="margin-top:12px"><input id="an" placeholder="Nome completo" required><select id="at"><option>Adulto</option><option>Criança</option></select><input id="ap" placeholder="WhatsApp com DDD" inputmode="tel">
-      <select id="ar">${opcoesConvite('')}</select><button class="btn" style="flex:0 0 auto">Adicionar</button></form><div id="addMsg"></div></details>
+      <select id="ar">${opcoesConvite('')}</select><div style="flex:1 1 100%;margin-top:-10px">${camposClasse('a')}</div><button class="btn" style="flex:0 0 auto">Adicionar</button></form><div id="addMsg"></div></details>
       <div id="tbl"></div><div id="csvOut"></div>`;
-    const draw = () => { const q = N($('#fq').value), s = $('#fs').value; const ok = g => (!q || N(g.nome).includes(q)) && (!s || g.status === s);
+    const draw = () => { const q = N($('#fq').value), s = $('#fs').value, l = $('#fl').value, k = $('#fk').value;
+      const ok = g => (!q || N(g.nome).includes(q)) && (!s || g.status === s) && (!l || (l === '-' ? !g.lado : g.lado === l)) && (!k || (k === '*' ? g.padrinho : g.parentesco === k));
+      if (l || k) { const f = P.convidados.filter(ok).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); $('#tbl').innerHTML = `<p class="muted small" style="margin:0 0 8px">${f.length} pessoa(s) · ${f.filter(g => g.status === 'Confirmado').length} confirmada(s)</p>` + tabela(f, true); return; }
       $('#tbl').innerHTML = tabela(agrupado().filter(g => ok(g) || membros(g).some(ok) || (chefe(g) && ok(chefe(g)))), true); };
-    $('#fq').oninput = draw; $('#fs').onchange = draw; draw();
+    $('#fq').oninput = draw; $('#fs').onchange = draw; $('#fl').onchange = draw; $('#fk').onchange = draw; draw();
     $('#addF').onsubmit = async e => { e.preventDefault(); const tipo = $('#at').value, resp = $('#ar').value;
       if (tipo === 'Criança' && !resp) { $('#addMsg').innerHTML = '<div class="msg err">Criança precisa estar "Junto com" um adulto.</div>'; return; }
       const b = e.target.querySelector('button'); b.disabled = true;
-      try { const r = await api('adicionarConvidado', { senha, nome: $('#an').value.trim(), tipo, responsavel: resp, telefone: $('#ap').value });
+      try { const r = await api('adicionarConvidado', { senha, nome: $('#an').value.trim(), tipo, responsavel: resp, telefone: $('#ap').value, ...lerClasse('a') });
         const nome = $('#an').value.trim(); await recarregar(); aba = 'conv';
-        const alvo = resp || r.codigo; $('#ar').innerHTML = opcoesConvite(alvo); $('#addF').closest('details').open = true; $('#an').focus();
+        const alvo = resp || r.codigo; $('#ar').innerHTML = opcoesConvite(alvo); const ladoAnt = lerClasse('a').lado; $('#aL').value = ladoAnt; $('#aK').value = ''; $('#aD').checked = false; $('#addF').closest('details').open = true; $('#an').focus();
         $('#addMsg').innerHTML = `<div class="msg ok">${esc(nome)} adicionado(a). ${resp ? '' : 'Para incluir a família, continue adicionando com "Junto com" já selecionado.'}</div>`; }
       catch (x) { b.disabled = false; $('#addMsg').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; } };
-    $('#csv').onclick = () => { const linhas = [['Codigo', 'Nome', 'Tipo', 'Convite de', 'Telefone', 'Status', 'Respondido em', 'Observacao', 'Link do convite'], ...agrupado().map(g => [g.codigo, g.nome, g.tipo, chefe(g)?.nome || '', g.telefone, g.status, g.respondidoEm ? dt(g.respondidoEm) : '', g.obs, chefe(g) && g.tipo === 'Criança' ? '' : linkConvite(g.codigo)])];
+    $('#csv').onclick = () => { const linhas = [['Codigo', 'Nome', 'Tipo', 'Convite de', 'Telefone', 'Status', 'Respondido em', 'Observacao', 'Lado', 'Parentesco', 'Padrinho/Madrinha', 'Link do convite'], ...agrupado().map(g => [g.codigo, g.nome, g.tipo, chefe(g)?.nome || '', g.telefone, g.status, g.respondidoEm ? dt(g.respondidoEm) : '', g.obs, g.lado || '', g.parentesco || '', g.padrinho ? 'Sim' : '', chefe(g) && g.tipo === 'Criança' ? '' : linkConvite(g.codigo)])];
       const csv = '﻿' + linhas.map(l => l.map(v => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); a.download = 'convidados-luan-amanda.csv'; document.body.appendChild(a); a.click(); a.remove();
       $('#csvOut').innerHTML = '<p class="muted small">Se o download não começar, use a Planilha Google (Arquivo → Fazer download → Excel).</p>'; };
@@ -1120,6 +1129,16 @@ function painel() {
       const g = P.convidados.find(x => x.codigo === d.dataset.del), n = membros(g).length; d.dataset.ok = 1; d.textContent = n ? `Confirmar (${n} da família viram convite próprio)` : 'Confirmar exclusão'; }
   };
 }
+const LADOS = ['Noiva', 'Noivo', 'Dos dois'];
+const PARENTESCOS = ['Pai', 'Mãe', 'Avô', 'Avó', 'Bisavô', 'Bisavó', 'Tio', 'Tia', 'Irmão', 'Irmã', 'Primo', 'Prima', 'Sobrinho', 'Sobrinha', 'Cunhado', 'Cunhada', 'Amigo', 'Amiga', 'Colega de trabalho', 'Outro'];
+const optSel = (lista, sel, vazio) => `<option value="">${vazio}</option>` + lista.map(x => `<option ${x === sel ? 'selected' : ''}>${x}</option>`).join('');
+const camposClasse = (pre, g = {}) => `<div class="row clsrow" style="margin-top:10px;align-items:center">
+  <select id="${pre}L" aria-label="Lado">${optSel(LADOS, g.lado, 'Noivo ou noiva?')}</select>
+  <select id="${pre}K" aria-label="Parentesco">${optSel(PARENTESCOS, g.parentesco, 'Parentesco')}</select>
+  <label class="sw" style="margin:0;flex:0 0 auto"><input type="checkbox" id="${pre}D" ${g.padrinho ? 'checked' : ''}> Padrinho/Madrinha de casamento</label></div>`;
+const lerClasse = pre => ({ lado: $('#' + pre + 'L').value, parentesco: $('#' + pre + 'K').value, padrinho: $('#' + pre + 'D').checked });
+const tagsClasse = g => { const t = [g.parentesco, g.lado && (g.lado === 'Dos dois' ? 'dos dois' : 'lado ' + (g.lado === 'Noiva' ? 'da noiva' : 'do noivo'))].filter(Boolean).join(' · ');
+  return (t || g.padrinho) ? `<div class="cls">${t ? `<span class="tag lp">${esc(t)}</span>` : ''}${g.padrinho ? `<span class="tag pd">${g.tipo === 'Criança' ? 'Pajem/Daminha' : /a$/i.test(g.parentesco || '') || ['Mãe', 'Avó', 'Bisavó'].includes(g.parentesco) ? 'Madrinha' : 'Padrinho'}</span>` : ''}</div>` : ''; };
 function chefe(g) { if (!g || !g.responsavel) return null; const r = String(g.responsavel).trim(); return P.convidados.find(x => x !== g && (x.codigo === r.toUpperCase() || N(x.nome) === N(r))) || null; }
 function membros(g) { return P.convidados.filter(x => chefe(x) === g); }
 function agrupado() { const principais = P.convidados.filter(g => !chefe(g)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')); return principais.flatMap(g => [g, ...membros(g)]); }
@@ -1132,21 +1151,22 @@ function editar(g) {
     <div><label for="ep">WhatsApp</label><input id="ep" inputmode="tel" value="${esc(g.telefone || '')}"></div></div>
     <label for="er" style="margin-top:12px">Convite</label><select id="er" ${temMembros ? 'disabled' : ''}>${opcoesConvite(ch?.codigo || '', g.codigo)}</select>
     ${temMembros ? `<p class="muted small" style="margin:6px 0 0">Esta pessoa é a responsável pelo convite de ${membros(g).map(m => esc(m.nome.split(' ')[0])).join(', ')}.</p>` : ''}
+    <label style="margin-top:12px">Classificação <span class="muted">(só vocês veem)</span></label>${camposClasse('e', g)}
     <label for="es" style="margin-top:12px">Status <span class="muted">(ex.: confirmou por telefone)</span></label><select id="es">${['Pendente', 'Confirmado', 'Não vai'].map(x => `<option ${g.status === x ? 'selected' : ''}>${x}</option>`).join('')}</select>
     <button class="btn" style="width:100%;margin-top:18px">Salvar alterações</button><div id="edMsg"></div></form>`);
   $('#edF').onsubmit = async e => { e.preventDefault(); const tipo = $('#et').value, resp = temMembros ? '' : $('#er').value;
     if (tipo === 'Criança' && !resp) { $('#edMsg').innerHTML = '<div class="msg err">Criança precisa estar no convite de um adulto.</div>'; return; }
     e.target.querySelector('button').disabled = true;
-    try { await api('editarConvidado', { senha, codigo: g.codigo, nome: $('#en').value.trim(), tipo, telefone: $('#ep').value, responsavel: resp, status: $('#es').value }); fechar(); recarregar(); }
+    try { await api('editarConvidado', { senha, codigo: g.codigo, nome: $('#en').value.trim(), tipo, telefone: $('#ep').value, responsavel: resp, status: $('#es').value, ...lerClasse('e') }); fechar(); recarregar(); }
     catch (x) { e.target.querySelector('button').disabled = false; $('#edMsg').innerHTML = `<div class="msg err">${esc(x.message)}</div>`; } };
 }
 function tabela(lista, acoes) {
   if (!lista.length) return '<div class="empty">Nenhum convidado aqui.</div>';
   return `<table class="stack"><thead><tr><th>Nome</th><th>Tipo</th><th>Status</th><th>Respondido</th><th>Recado</th>${acoes ? '<th>Ações</th>' : ''}</tr></thead><tbody>${lista.map(g => { const ch = chefe(g), ms = membros(g);
     return `<tr${ch && acoes ? ' style="background:#f7f9fd"' : ''}>
-    <td>${ch && acoes ? '<span class="muted" style="margin-right:6px">↳</span>' : ''}<b>${esc(g.nome)}</b><br><small class="muted">${ch ? 'no convite de ' + esc(ch.nome.split(' ')[0]) : ms.length ? 'convite de ' + (ms.length + 1) + ' pessoas' : esc(g.codigo)}</small></td>
+    <td>${ch && acoes ? '<span class="muted" style="margin-right:6px">↳</span>' : ''}<b>${esc(g.nome)}</b><br><small class="muted">${ch ? 'no convite de ' + esc(ch.nome.split(' ')[0]) : ms.length ? 'convite de ' + (ms.length + 1) + ' pessoas' : esc(g.codigo)}</small>${tagsClasse(g)}</td>
     <td>${esc(g.tipo)}</td><td>${stTag(g.status)}</td><td>${g.respondidoEm ? dt(g.respondidoEm) : ''}</td><td>${esc(g.obs || '')}</td>
-    ${acoes ? `<td><div class="acts">${!ch && g.tipo !== 'Criança' ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(g.telefone, txtConvite(g))}">Convite</a>${[g, ...ms].some(x => x.status === 'Pendente') ? `<a class="btn sm out" target="_blank" rel="noopener" href="${waLink(g.telefone, txtLembrete(g))}">Lembrete</a>` : ''}<button class="btn sm out" data-cp="${esc(g.codigo)}">Copiar link</button>` : ''}<button class="btn sm out" data-ed="${esc(g.codigo)}">Editar</button><button class="btn sm out" data-del="${esc(g.codigo)}">Excluir</button></div></td>` : ''}</tr>`; }).join('')}</tbody></table>`;
+    ${acoes ? `<td><div class="acts">${!ch && g.tipo !== 'Criança' ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(g.telefone, txtConvite(g))}">Convite</a>${[g, ...ms].some(x => x.status === 'Pendente') ? `<a class="btn sm out" target="_blank" rel="noopener" href="${waLink(g.telefone, txtLembrete(g))}">Lembrete</a>` : ''}<button class="btn sm out" data-cp="${esc(g.codigo)}">Copiar link</button>` : ''}${ch && g.tipo !== 'Criança' && String(g.telefone || '').replace(/\D/g, '').length >= 10 ? `<a class="btn sm" target="_blank" rel="noopener" href="${waLink(g.telefone, txtConvite(g))}">Convite</a>${[ch, ...membros(ch)].some(x => x.status === 'Pendente') ? `<a class="btn sm out" target="_blank" rel="noopener" href="${waLink(g.telefone, txtLembrete(g))}">Lembrete</a>` : ''}` : ''}<button class="btn sm out" data-ed="${esc(g.codigo)}">Editar</button><button class="btn sm out" data-del="${esc(g.codigo)}">Excluir</button></div></td>` : ''}</tr>`; }).join('')}</tbody></table>`;
 }
 }
 </script>
