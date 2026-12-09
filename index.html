@@ -204,6 +204,15 @@ tr.mem.hid{display:none!important}
 .gslide .pv{left:12px}.gslide .nx{right:12px}
 .gslide .gcap{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:30px 16px 12px;background:linear-gradient(transparent,rgba(0,0,0,.55));color:#fff;font-size:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
 .galbar{text-align:center;margin:16px 0 8px}
+#galConv{margin-top:44px}
+.gch{text-align:center;font:600 30px "Cormorant Garamond",serif;color:var(--navy);margin:0 0 4px}
+.cstrip{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;scrollbar-width:thin}
+.cstrip>button{flex:0 0 auto;height:210px;scroll-snap-align:start;border:0;padding:0;border-radius:14px;overflow:hidden;background:var(--ser2);cursor:zoom-in;position:relative;box-shadow:0 4px 14px rgba(28,58,104,.12)}
+.cstrip img{height:100%;width:auto;display:block}
+.cstrip .by{position:absolute;left:0;right:0;bottom:0;padding:18px 10px 8px;background:linear-gradient(transparent,rgba(0,0,0,.55));color:#fff;font-size:12.5px;text-align:left}
+.cstrip .more{width:140px;background:var(--navy);color:#fff;font:600 15px Lora;display:grid;place-items:center;text-align:center;cursor:pointer}
+.cstrip .more b{display:block;font:600 36px "Cormorant Garamond",serif}
+@media(max-width:600px){.cstrip>button{height:170px}}
 .gzoom{position:absolute;top:12px;right:12px;z-index:2;display:flex;align-items:center;gap:6px;height:38px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.9);color:var(--navy);font:600 13px Lora;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2)}
 .gzoom svg{width:18px;height:18px;flex:none}
 .gzoom span{max-width:180px;overflow:hidden;white-space:nowrap;transition:max-width .6s ease,opacity .4s}
@@ -448,9 +457,10 @@ td.num{text-align:right;white-space:nowrap}
 <section class="band" id="galeria">
   <div class="wrap">
     <h2>Galeria de fotos</h2>
-    <p class="lead">Nossos momentos, e os que vocês registrarem com a gente.</p>
+    <p class="lead">Nossos momentos e, mais abaixo, os que vocês registrarem com a gente.</p>
     <div class="orn"><svg class="ico"><use href="#i-cam"/></svg></div>
     <div id="gal"></div>
+    <div id="galConv" class="hide"></div>
     <div class="upl card">
       <div><h3>Tem uma foto com a gente?</h3><span class="muted small">Qualquer pessoa pode enviar. A foto aparece aqui depois que os noivos aprovarem.</span></div>
       <div class="row" style="flex:1 1 360px;justify-content:flex-end;align-items:center"><input id="fotoNome" placeholder="Seu nome" autocomplete="name" style="flex:1 1 180px"><input type="file" id="fotoIn" accept="image/*" multiple class="hide"><button class="btn" id="fotoBtn" style="flex:0 0 auto"><svg class="ico"><use href="#i-cam"/></svg> Enviar fotos</button></div>
@@ -859,10 +869,10 @@ const NOIVOS = 'Luan & Amanda';
 let fotos = [], idx = 0, todas = [], casal = [], convF = [], albAba = 'todas';
 async function galeria() {
   let l = []; try { l = await api('listarFotos'); } catch {}
-  const mapF = f => ({ src: fotoUrl(f, 1600), mini: fotoUrl(f, 500), nome: f.nome, legenda: [f.legenda, f.nome && f.nome !== NOIVOS ? 'por ' + f.nome : ''].filter(Boolean).join(' · ') });
+  const mapF = f => ({ data: f.data, src: fotoUrl(f, 1600), mini: fotoUrl(f, 500), nome: f.nome, legenda: [f.legenda, f.nome && f.nome !== NOIVOS ? 'por ' + f.nome : ''].filter(Boolean).join(' · ') });
   const cfg = CONFIG.FOTOS_CASAL.map(f => ({ src: f.src, mini: f.src, nome: NOIVOS, legenda: f.legenda }));
   todas = [...cfg, ...l.map(mapF)];
-  casal = todas.filter(f => f.nome === NOIVOS); convF = todas.filter(f => f.nome !== NOIVOS);
+  casal = todas.filter(f => f.nome === NOIVOS); convF = todas.filter(f => f.nome !== NOIVOS).sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
   renderGaleria(); slides();
 }
 /* modo da galeria: grade (tudo aberto), slide (passando sozinho) ou auto (grade até 12 fotos, depois slide) */
@@ -870,42 +880,54 @@ let gsAt = 0, gsTimer = null, gsParado = false, gsVis = false, gzT = null, gzFei
 const TOQUE = matchMedia('(hover: none)').matches;
 const gzMin = () => { gzFeito = true; $('.gzoom')?.classList.add('min'); };
 function renderGaleria() {
-  const modo = SITE.galeriaModo === 'grade' || SITE.galeriaModo === 'slide' ? SITE.galeriaModo : (todas.length > 12 ? 'slide' : 'grade');
+  const modo = SITE.galeriaModo === 'grade' || SITE.galeriaModo === 'slide' ? SITE.galeriaModo : (casal.length > 6 ? 'slide' : 'grade');
   clearInterval(gsTimer);
-  if (!todas.length) { $('#gal').innerHTML = '<div class="empty">As fotos vão aparecer aqui.</div>'; return; }
+  if (!casal.length) { $('#gal').innerHTML = '<div class="empty">As fotos vão aparecer aqui.</div>'; renderConv(); return; }
   if (modo === 'grade') {
-    $('#gal').innerHTML = `<p class="galdica">${TOQUE ? 'Toque' : 'Clique'} numa foto para ampliar</p><div class="gal">${todas.map((f, i) => `<button data-i="${i}" aria-label="Ampliar foto"><img loading="lazy" src="${esc(f.mini || f.src)}" alt="${esc(f.legenda || 'Foto de Luan e Amanda')}"></button>`).join('')}</div>`;
-    return;
+    $('#gal').innerHTML = `<p class="galdica">${TOQUE ? 'Toque' : 'Clique'} numa foto para ampliar</p><div class="gal">${casal.map((f, i) => `<button data-i="${i}" aria-label="Ampliar foto"><img loading="lazy" src="${esc(f.mini || f.src)}" alt="${esc(f.legenda || 'Foto de Luan e Amanda')}"></button>`).join('')}</div>`;
+    renderConv(); return;
   }
   $('#gal').innerHTML = `<div class="gslide" id="gs"><div class="gl on"><i></i><img alt=""></div><div class="gl"><i></i><img alt=""></div>
     <button class="gzoom" data-gzoom aria-label="Ampliar foto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/></svg><span>${TOQUE ? 'Toque' : 'Clique'} para ampliar</span></button>
     <button class="nv pv" data-gs="-1" aria-label="Foto anterior">‹</button><button class="nv nx" data-gs="1" aria-label="Próxima foto">›</button><div class="gcap"><span id="gsNome"></span><span id="gsCnt"></span></div></div>
-    <div class="gthumbs" id="gth">${todas.map((f, i) => `<button data-th="${i}" aria-label="Foto ${i + 1}"><img loading="lazy" src="${esc(f.mini || f.src)}" alt=""></button>`).join('')}</div>
-    <div class="galbar"><button class="btn out" data-album>Ver todas as fotos (${todas.length})</button></div>`;
+    <div class="gthumbs" id="gth">${casal.map((f, i) => `<button data-th="${i}" aria-label="Foto ${i + 1}"><img loading="lazy" src="${esc(f.mini || f.src)}" alt=""></button>`).join('')}</div>
+    <div class="galbar"><button class="btn out" data-album>Ver casal as fotos (${casal.length})</button></div>`;
   gsAt = -1; gsIr(0);
   gsTimer = setInterval(() => { if (gsVis && !gsParado && document.visibilityState === 'visible') gsIr(gsAt + 1); }, 4500);
   const box = $('#gs'); let x0 = null;
   box.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
   box.addEventListener('touchend', e => { if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) { gzMin(); gsIr(gsAt + (dx < 0 ? 1 : -1)); gsParado = true; } x0 = null; });
   if (gzFeito) gzMin();
+  renderConv();
 }
 function gsIr(i) {
-  const n = todas.length, k = (i + n) % n; if (k === gsAt) return; gsAt = k;
-  const ls = $$('#gs .gl'), novo = ls.find(x => !x.classList.contains('on')) || ls[0], velho = ls.find(x => x !== novo), f = todas[k];
+  const n = casal.length, k = (i + n) % n; if (k === gsAt) return; gsAt = k;
+  const ls = $$('#gs .gl'), novo = ls.find(x => !x.classList.contains('on')) || ls[0], velho = ls.find(x => x !== novo), f = casal[k];
   const im = novo.querySelector('img'), mostrar = () => { novo.querySelector('i').style.backgroundImage = `url("${f.mini || f.src}")`; novo.classList.add('on'); velho?.classList.remove('on'); };
   im.onload = mostrar; im.onerror = mostrar; im.alt = f.legenda || 'Foto'; im.src = f.mini || f.src;
   $('#gsNome').textContent = f.nome && f.nome !== NOIVOS ? 'por ' + f.nome : (f.legenda || ''); $('#gsCnt').textContent = (k + 1) + ' / ' + n;
-  const prox = todas[(k + 1) % n]; if (prox) new Image().src = prox.mini || prox.src;
+  const prox = casal[(k + 1) % n]; if (prox) new Image().src = prox.mini || prox.src;
   const th = $('#gth'); if (th) { $$('#gth button').forEach((b, j) => b.classList.toggle('on', j === k)); const b = th.children[k]; if (b) th.scrollTo({ left: b.offsetLeft - th.clientWidth / 2 + b.clientWidth / 2 }); }
 }
 if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => { gsVis = e.isIntersecting; if (gsVis && !gzT) gzT = setTimeout(gzMin, 4500); })).observe($('#galeria')); else { gsVis = true; gzT = setTimeout(gzMin, 6000); }
 $('#gal').addEventListener('click', e => {
-  if (e.target.closest('[data-album]')) return album('todas');
-  if (e.target.closest('[data-gzoom]')) { fotos = todas; return lb(gsAt); }
+  if (e.target.closest('[data-album]')) return album('casal');
+  if (e.target.closest('[data-gzoom]')) { fotos = casal; return lb(gsAt); }
   const g = e.target.closest('[data-gs]'); if (g) { gzMin(); gsIr(gsAt + +g.dataset.gs); gsParado = true; return; }
   const t = e.target.closest('[data-th]'); if (t) { gsIr(+t.dataset.th); gsParado = true; return; }
-  if (e.target.closest('#gs .gl')) { fotos = todas; return lb(gsAt); }
-  const b = e.target.closest('[data-i]'); if (b) { fotos = todas; lb(+b.dataset.i); } });
+  if (e.target.closest('#gs .gl')) { fotos = casal; return lb(gsAt); }
+  const b = e.target.closest('[data-i]'); if (b) { fotos = casal; lb(+b.dataset.i); } });
+/* fotos enviadas pelos convidados: bloco próprio, em faixa, só aparece quando há foto aprovada */
+function renderConv() {
+  const box = $('#galConv'); if (!box) return;
+  if (!convF.length) { box.classList.add('hide'); box.innerHTML = ''; return; }
+  const max = 12, s = convF.slice(0, max);
+  box.classList.remove('hide');
+  box.innerHTML = `<h3 class="gch">Pelos olhos de vocês</h3><p class="muted" style="text-align:center;margin:0 0 14px">${convF.length} foto${convF.length > 1 ? 's' : ''} enviada${convF.length > 1 ? 's' : ''} pelos convidados · ${TOQUE ? 'toque' : 'clique'} para ampliar</p>
+    <div class="cstrip">${s.map((f, i) => `<button data-ci="${i}" aria-label="Ampliar foto"><img loading="lazy" src="${esc(f.mini || f.src)}" alt="${esc(f.legenda || 'Foto de convidado')}">${f.nome ? `<span class="by">${esc(f.nome)}</span>` : ''}</button>`).join('')}${convF.length > max ? `<button class="more" data-albconv><span><b>+${convF.length - max}</b>ver todas</span></button>` : ''}</div>
+    ${convF.length > 4 ? `<div class="galbar"><button class="btn out sm" data-albconv>Ver todas as fotos dos convidados (${convF.length})</button></div>` : ''}`;
+}
+$('#galConv').addEventListener('click', e => { if (e.target.closest('[data-albconv]')) return album('conv'); const b = e.target.closest('[data-ci]'); if (b) { fotos = convF; lb(+b.dataset.ci); } });
 function album(t) { albAba = t; fotos = t === 'conv' ? convF : t === 'casal' ? casal : todas;
   $('#atabs').innerHTML = [['todas', 'Todas', todas], ['conv', 'Dos convidados', convF], ['casal', 'Dos noivos', casal]].map(([k, l, a]) => `<button data-t="${k}" class="${t === k ? 'on' : ''}">${l} (${a.length})</button>`).join('');
   $('#albGal').innerHTML = fotos.map((f, i) => `<button data-i="${i}" aria-label="Ampliar foto"><img loading="lazy" src="${esc(f.mini || f.src)}" alt="${esc(f.legenda || 'Foto')}"></button>`).join('') || '<div class="empty">Nenhuma foto ainda.</div>';
@@ -1122,7 +1144,7 @@ function painel() {
     const fs = P.fotos.slice().sort((a, b) => a.aprovado - b.aprovado);
     const sc = P.siteConfig || { galeriaModo: 'auto', historiaSlide: true }, rd = (v, t, d) => `<label class="op"><input type="radio" name="gm" value="${v}" ${sc.galeriaModo === v ? 'checked' : ''}><span><b>${t}</b><small>${d}</small></span></label>`;
     B.innerHTML = `<form class="card opts" id="siteF" style="margin-bottom:20px"><h3>Como mostrar as fotos no site</h3>
-      ${rd('auto', 'Automático (recomendado)', 'Mostra todas abertas enquanto são poucas (até 12) e passa a mostrar em slide quando aumentam.')}
+      ${rd('auto', 'Automático (recomendado)', 'Fotos de vocês: abertas enquanto são poucas (até 6) e em slide quando aumentam. As dos convidados ficam num bloco próprio logo abaixo.')}
       ${rd('grade', 'Todas abertas', 'Todas as fotos lado a lado, como um mural.')}
       ${rd('slide', 'Slide', 'Uma foto grande por vez, passando sozinha, com o botão "Ver todas as fotos".')}
       <label class="sw" style="margin-top:6px"><input type="checkbox" id="hsS" ${sc.historiaSlide ? 'checked' : ''}> Passar as fotos de vocês no porta-retrato da "Nossa história"</label>
